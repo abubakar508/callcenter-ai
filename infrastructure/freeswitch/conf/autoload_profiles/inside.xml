@@ -1,0 +1,25 @@
+<!-- FreeSWITCH SIP Profile for WebSocket connections -->
+<include>
+  <profile name="inside">
+    <settings>
+      <param name="sip-ip" value="$${local_ip_v4}"/>
+      <param name="sip-port" value="5060"/>
+      <param name="ext-rtp-ip" value="$${local_ip_v4}"/>
+      <param name="ext-sip-ip" value="$${local_ip_v4}"/>
+      <param name="rtp-ip" value="$${local_ip_v4}"/>
+      <param name="context" value="public"/>
+      <param name="dialplan" value="XML"/>
+      <param name="codec-prefs" value="OPUS,G722,PCMU,PCMA"/>
+      <param name="inbound-codec-negotiation" value="generous"/>
+      <param name="rtp-timer-name" value="soft"/>
+      <param name="rtp-timeout-sec" value="300"/>
+      <param name="auth-calls" value="true"/>
+      <param name="apply-nat-acl" value="rfc1918.auto"/>
+      <param name="apply-inbound-acl" value="localnet.auto"/>
+      <param name="ws-binding" value=":5066"/>
+      <param name="wss-binding" value=":7443"/>
+    </settings>
+    <gateways>
+    </gateways>
+  </profile>
+</include>

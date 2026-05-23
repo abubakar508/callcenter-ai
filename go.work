@@ -1,0 +1,12 @@
+go 1.26.1
+
+use ./packages/shared-go
+use ./services/api-gateway
+use ./services/auth-service
+use ./services/call-service
+use ./services/websocket-service
+use ./services/analytics-service
+use ./services/ai-service
+use ./services/recording-service
+use ./services/notification-service
+use ./services/tenant-service

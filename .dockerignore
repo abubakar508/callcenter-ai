@@ -1,0 +1,12 @@
+.git
+.github
+.gitignore
+.env
+.env.*
+*.md
+docs/
+scripts/
+tmp/
+*.log
+go.work
+go.work.sum

@@ -1,0 +1,94 @@
+{{template "dashboard_layout" .}}
+
+{{define "page_content"}}
+<div class="mb-6 flex items-center justify-between">
+    <div>
+        <h1 class="text-2xl font-bold text-gray-900">Call History</h1>
+        <p class="text-gray-500 mt-1">Browse and search past calls</p>
+    </div>
+    <div class="flex items-center gap-3">
+        <select class="border border-gray-300 rounded-lg px-3 py-2 text-sm">
+            <option>All Statuses</option>
+            <option>Completed</option>
+            <option>Missed</option>
+            <option>Voicemail</option>
+        </select>
+        <select class="border border-gray-300 rounded-lg px-3 py-2 text-sm">
+            <option>All Directions</option>
+            <option>Inbound</option>
+            <option>Outbound</option>
+        </select>
+    </div>
+</div>
+
+<div class="bg-white rounded-xl border border-gray-200 overflow-hidden">
+    <table class="w-full">
+        <thead>
+            <tr class="bg-gray-50 border-b border-gray-200">
+                <th class="text-left text-xs font-medium text-gray-500 uppercase px-5 py-3">Time</th>
+                <th class="text-left text-xs font-medium text-gray-500 uppercase px-5 py-3">Agent</th>
+                <th class="text-left text-xs font-medium text-gray-500 uppercase px-5 py-3">Customer</th>
+                <th class="text-left text-xs font-medium text-gray-500 uppercase px-5 py-3">Direction</th>
+                <th class="text-left text-xs font-medium text-gray-500 uppercase px-5 py-3">Duration</th>
+                <th class="text-left text-xs font-medium text-gray-500 uppercase px-5 py-3">Status</th>
+                <th class="text-left text-xs font-medium text-gray-500 uppercase px-5 py-3">Sentiment</th>
+                <th class="text-left text-xs font-medium text-gray-500 uppercase px-5 py-3">Tags</th>
+            </tr>
+        </thead>
+        <tbody class="divide-y divide-gray-100">
+            <tr class="hover:bg-gray-50 cursor-pointer">
+                <td class="px-5 py-4 text-sm text-gray-500">Today 14:32</td>
+                <td class="px-5 py-4"><div class="flex items-center gap-2"><div class="w-6 h-6 bg-blue-100 rounded-full flex items-center justify-center text-xs">JD</div><span class="text-sm">Jane Doe</span></div></td>
+                <td class="px-5 py-4 text-sm">+1 (555) 234-5678</td>
+                <td class="px-5 py-4"><span class="text-xs px-2 py-0.5 rounded-full bg-blue-100 text-blue-800">Inbound</span></td>
+                <td class="px-5 py-4 text-sm font-mono">04:32</td>
+                <td class="px-5 py-4"><span class="text-xs px-2 py-0.5 rounded-full bg-green-100 text-green-800">Completed</span></td>
+                <td class="px-5 py-4"><span>😊</span> <span class="text-xs text-green-600">0.4</span></td>
+                <td class="px-5 py-4"><span class="text-xs px-2 py-0.5 bg-gray-100 rounded">order</span></td>
+            </tr>
+            <tr class="hover:bg-gray-50 cursor-pointer">
+                <td class="px-5 py-4 text-sm text-gray-500">Today 13:15</td>
+                <td class="px-5 py-4"><div class="flex items-center gap-2"><div class="w-6 h-6 bg-purple-100 rounded-full flex items-center justify-center text-xs">BW</div><span class="text-sm">Bob Wilson</span></div></td>
+                <td class="px-5 py-4 text-sm">+1 (555) 876-1234</td>
+                <td class="px-5 py-4"><span class="text-xs px-2 py-0.5 rounded-full bg-purple-100 text-purple-800">Outbound</span></td>
+                <td class="px-5 py-4 text-sm font-mono">08:15</td>
+                <td class="px-5 py-4"><span class="text-xs px-2 py-0.5 rounded-full bg-red-100 text-red-800">Escalated</span></td>
+                <td class="px-5 py-4"><span>😟</span> <span class="text-xs text-red-600">-0.6</span></td>
+                <td class="px-5 py-4"><span class="text-xs px-2 py-0.5 bg-red-50 text-red-700 rounded">billing</span></td>
+            </tr>
+            <tr class="hover:bg-gray-50 cursor-pointer">
+                <td class="px-5 py-4 text-sm text-gray-500">Today 11:47</td>
+                <td class="px-5 py-4"><div class="flex items-center gap-2"><div class="w-6 h-6 bg-red-100 rounded-full flex items-center justify-center text-xs">—</div><span class="text-sm text-gray-400">Unassigned</span></div></td>
+                <td class="px-5 py-4 text-sm">+1 (555) 999-0000</td>
+                <td class="px-5 py-4"><span class="text-xs px-2 py-0.5 rounded-full bg-blue-100 text-blue-800">Inbound</span></td>
+                <td class="px-5 py-4 text-sm font-mono text-red-600">—</td>
+                <td class="px-5 py-4"><span class="text-xs px-2 py-0.5 rounded-full bg-red-100 text-red-800">Missed</span></td>
+                <td class="px-5 py-4"><span class="text-xs text-gray-400">—</span></td>
+                <td class="px-5 py-4"></td>
+            </tr>
+            <tr class="hover:bg-gray-50 cursor-pointer">
+                <td class="px-5 py-4 text-sm text-gray-500">Today 10:22</td>
+                <td class="px-5 py-4"><div class="flex items-center gap-2"><div class="w-6 h-6 bg-green-100 rounded-full flex items-center justify-center text-xs">SJ</div><span class="text-sm">Sarah Johnson</span></div></td>
+                <td class="px-5 py-4 text-sm">+1 (555) 111-2222</td>
+                <td class="px-5 py-4"><span class="text-xs px-2 py-0.5 rounded-full bg-blue-100 text-blue-800">Inbound</span></td>
+                <td class="px-5 py-4 text-sm font-mono">06:45</td>
+                <td class="px-5 py-4"><span class="text-xs px-2 py-0.5 rounded-full bg-green-100 text-green-800">Completed</span></td>
+                <td class="px-5 py-4"><span>😐</span> <span class="text-xs text-yellow-600">0.1</span></td>
+                <td class="px-5 py-4"><span class="text-xs px-2 py-0.5 bg-gray-100 rounded">technical</span></td>
+            </tr>
+        </tbody>
+    </table>
+</div>
+
+<!-- Pagination -->
+<div class="flex items-center justify-between mt-4">
+    <p class="text-sm text-gray-500">Showing 1-20 of 247 calls</p>
+    <div class="flex items-center gap-2">
+        <button class="px-3 py-1 border rounded text-sm text-gray-600 hover:bg-gray-50">Previous</button>
+        <button class="px-3 py-1 bg-primary-600 text-white rounded text-sm">1</button>
+        <button class="px-3 py-1 border rounded text-sm text-gray-600 hover:bg-gray-50">2</button>
+        <button class="px-3 py-1 border rounded text-sm text-gray-600 hover:bg-gray-50">3</button>
+        <button class="px-3 py-1 border rounded text-sm text-gray-600 hover:bg-gray-50">Next</button>
+    </div>
+</div>
+{{end}}

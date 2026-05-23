@@ -1,0 +1,131 @@
+{{template "dashboard_layout" .}}
+
+{{define "page_content"}}
+<div class="mb-6 flex items-center justify-between">
+    <div>
+        <h1 class="text-2xl font-bold text-gray-900">🤖 AI Call Summaries</h1>
+        <p class="text-gray-500 mt-1">AI-generated insights from customer calls</p>
+    </div>
+    <div class="flex items-center gap-3">
+        <select class="border border-gray-300 rounded-lg px-3 py-2 text-sm">
+            <option>All Sentiments</option>
+            <option>😊 Positive</option>
+            <option>😐 Neutral</option>
+            <option>😟 Negative</option>
+        </select>
+        <input type="text" placeholder="Search summaries..." class="border border-gray-300 rounded-lg px-3 py-2 text-sm w-64">
+    </div>
+</div>
+
+<!-- Summary Cards -->
+<div class="space-y-4">
+    <div class="bg-white rounded-xl border border-gray-200 p-6 hover:border-primary-200 transition-colors">
+        <div class="flex items-start justify-between mb-4">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center">
+                    <span class="text-lg">😊</span>
+                </div>
+                <div>
+                    <h3 class="font-semibold text-gray-900">Order Delay Inquiry - ORD-2024-5543</h3>
+                    <p class="text-sm text-gray-500">Jane Doe (Agent) • Inbound • 4 min 32 sec</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2">
+                <span class="text-xs px-2 py-1 rounded-full bg-green-100 text-green-800">Positive</span>
+                <span class="text-xs text-gray-400">2 hours ago</span>
+            </div>
+        </div>
+        <p class="text-gray-700 text-sm leading-relaxed mb-4">
+            Customer called about a delayed order (ORD-2024-5543). The order was delayed due to a warehouse issue. Agent offered a 15% discount on the next order and arranged priority shipping. Customer was satisfied with the resolution.
+        </p>
+        <div class="grid grid-cols-3 gap-4 mb-4">
+            <div>
+                <p class="text-xs font-medium text-gray-500 mb-1">Sentiment</p>
+                <div class="flex items-center gap-2">
+                    <div class="flex-1 bg-gray-200 rounded-full h-2"><div class="bg-green-500 h-2 rounded-full" style="width:70%"></div></div>
+                    <span class="text-xs text-green-600">0.4</span>
+                </div>
+            </div>
+            <div>
+                <p class="text-xs font-medium text-gray-500 mb-1">Escalation Risk</p>
+                <div class="flex items-center gap-2">
+                    <div class="flex-1 bg-gray-200 rounded-full h-2"><div class="bg-green-500 h-2 rounded-full" style="width:20%"></div></div>
+                    <span class="text-xs text-green-600">Low</span>
+                </div>
+            </div>
+            <div>
+                <p class="text-xs font-medium text-gray-500 mb-1">Compliance</p>
+                <span class="text-xs text-green-600">✅ No flags</span>
+            </div>
+        </div>
+        <div class="flex items-center gap-2 flex-wrap">
+            <span class="text-xs px-2 py-1 bg-blue-50 text-blue-700 rounded">order delay</span>
+            <span class="text-xs px-2 py-1 bg-blue-50 text-blue-700 rounded">shipping</span>
+            <span class="text-xs px-2 py-1 bg-blue-50 text-blue-700 rounded">discount</span>
+            <span class="text-xs px-2 py-1 bg-blue-50 text-blue-700 rounded">priority</span>
+        </div>
+        <div class="mt-4 pt-4 border-t border-gray-100">
+            <p class="text-xs font-medium text-gray-500 mb-2">Action Items:</p>
+            <div class="space-y-1">
+                <div class="flex items-center gap-2 text-sm">
+                    <input type="checkbox" class="rounded border-gray-300">
+                    <span class="text-gray-700">Apply 15% discount to customer account</span>
+                    <span class="text-xs text-gray-400">→ billing_team</span>
+                </div>
+                <div class="flex items-center gap-2 text-sm">
+                    <input type="checkbox" class="rounded border-gray-300" checked>
+                    <span class="text-gray-400 line-through">Send tracking number via email</span>
+                    <span class="text-xs text-green-600">✓ Done</span>
+                </div>
+                <div class="flex items-center gap-2 text-sm">
+                    <input type="checkbox" class="rounded border-gray-300">
+                    <span class="text-gray-700">Monitor delivery of priority shipment</span>
+                    <span class="text-xs text-gray-400">→ logistics</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="bg-white rounded-xl border border-gray-200 p-6 hover:border-primary-200 transition-colors">
+        <div class="flex items-start justify-between mb-4">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 bg-red-100 rounded-lg flex items-center justify-center">
+                    <span class="text-lg">😟</span>
+                </div>
+                <div>
+                    <h3 class="font-semibold text-gray-900">Billing Dispute - Account #88721</h3>
+                    <p class="text-sm text-gray-500">Bob Wilson (Agent) • Inbound • 8 min 15 sec</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2">
+                <span class="text-xs px-2 py-1 rounded-full bg-red-100 text-red-800">Negative</span>
+                <span class="text-xs px-2 py-1 rounded-full bg-yellow-100 text-yellow-800">⚠️ Escalated</span>
+                <span class="text-xs text-gray-400">5 hours ago</span>
+            </div>
+        </div>
+        <p class="text-gray-700 text-sm leading-relaxed mb-4">
+            Customer called regarding unexpected charges on their monthly bill. They were charged for premium features they did not subscribe to. Customer was frustrated and threatened to cancel service. Agent attempted to resolve but the issue requires supervisor review.
+        </p>
+        <div class="grid grid-cols-3 gap-4 mb-4">
+            <div>
+                <p class="text-xs font-medium text-gray-500 mb-1">Sentiment</p>
+                <div class="flex items-center gap-2">
+                    <div class="flex-1 bg-gray-200 rounded-full h-2"><div class="bg-red-500 h-2 rounded-full" style="width:85%"></div></div>
+                    <span class="text-xs text-red-600">-0.6</span>
+                </div>
+            </div>
+            <div>
+                <p class="text-xs font-medium text-gray-500 mb-1">Escalation Risk</p>
+                <div class="flex items-center gap-2">
+                    <div class="flex-1 bg-gray-200 rounded-full h-2"><div class="bg-red-500 h-2 rounded-full" style="width:90%"></div></div>
+                    <span class="text-xs text-red-600">High</span>
+                </div>
+            </div>
+            <div>
+                <p class="text-xs font-medium text-gray-500 mb-1">Compliance</p>
+                <span class="text-xs text-red-600">⚠️ Review billing disclosure</span>
+            </div>
+        </div>
+    </div>
+</div>
+{{end}}

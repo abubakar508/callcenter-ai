@@ -1,0 +1,544 @@
+
+x-common-env: &common-env
+  APP_ENV: ${APP_ENV:-development}
+  LOG_LEVEL: ${LOG_LEVEL:-debug}
+  LOG_FORMAT: ${LOG_FORMAT:-json}
+
+x-db-env: &db-env
+  DATABASE_URL: ${DATABASE_URL:-postgres://callcenter:callcenter_dev_2024@postgres:5432/callcenter_ai?sslmode=disable}
+
+x-redis-env: &redis-env
+  REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+
+x-nats-env: &nats-env
+  NATS_URL: ${NATS_URL:-nats://nats:4222}
+
+x-jwt-env: &jwt-env
+  JWT_SECRET: ${JWT_SECRET:-jwt-secret-change-me-in-production-32chars}
+  JWT_EXPIRY: ${JWT_EXPIRY:-24h}
+  JWT_REFRESH_EXPIRY: ${JWT_REFRESH_EXPIRY:-168h}
+
+networks:
+  callcenter-net:
+    driver: bridge
+    name: callcenter-ai
+
+volumes:
+  postgres-data:
+  redis-data:
+  nats-data:
+  freeswitch-data:
+  grafana-data:
+  prometheus-data:
+  recordings-data:
+
+services:
+  # ==================================================
+  # INFRASTRUCTURE
+  # ==================================================
+
+  traefik:
+    image: traefik:v3.2
+    container_name: callcenter-traefik
+    command:
+      - "--api.insecure=true"
+      - "--api.dashboard=true"
+      - "--providers.docker=true"
+      - "--providers.docker.exposedbydefault=false"
+      - "--providers.docker.network=callcenter-ai"
+      - "--entrypoints.web.address=:80"
+      - "--entrypoints.websecure.address=:443"
+      - "--entrypoints.ws.address=:8083"
+      - "--entrypoints.sip.address=:5060"
+      - "--entrypoints.sip-ws.address=:5066"
+      - "--certificatesresolvers.dev.resolve.default.acme=false"
+      - "--accesslog=true"
+      - "--accesslog.format=json"
+      - "--metrics.prometheus=true"
+      - "--metrics.prometheus.addentrypointslabels=true"
+      - "--metrics.prometheus.addserviceslabels=true"
+    ports:
+      - "80:80"
+      - "443:443"
+      - "8080:8080"
+      - "5060:5060/tcp"
+      - "5060:5060/udp"
+      - "5066:5066"
+      - "8083:8083"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ./infrastructure/traefik/traefik.yml:/etc/traefik/traefik.yml:ro
+    networks:
+      - callcenter-net
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.traefik.rule=Host(`${TRAEFIK_DASHBOARD_DOMAIN:-traefik.localhost}`)"
+      - "traefik.http.routers.traefik.entrypoints=web"
+      - "traefik.http.routers.traefik.service=api@internal"
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:8080/ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: callcenter-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-callcenter}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-callcenter_dev_2024}
+      POSTGRES_DB: ${POSTGRES_DB:-callcenter_ai}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./infrastructure/postgres/migrations:/docker-entrypoint-initdb.d
+    networks:
+      - callcenter-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-callcenter}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    container_name: callcenter-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    networks:
+      - callcenter-net
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  nats:
+    image: nats:2-alpine
+    container_name: callcenter-nats
+    command: ["--jetstream", "--store_dir", "/data"]
+    ports:
+      - "4222:4222"
+      - "8222:8222"
+    volumes:
+      - nats-data:/data
+    networks:
+      - callcenter-net
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:8222/healthz"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  # ==================================================
+  # FREESWITCH
+  # ==================================================
+
+  freeswitch:
+    image: bleroux/freeswitch:latest
+    container_name: callcenter-freeswitch
+    ports:
+      - "5060:5060/udp"
+      - "5060:5060/tcp"
+      - "5066:5066"
+      - "8021:8021"
+      - "16384-16394:16384-16394/udp"
+    volumes:
+      - freeswitch-data:/var/lib/freeswitch
+      - ./infrastructure/freeswitch/conf:/etc/freeswitch:ro
+      - recordings-data:/var/lib/freeswitch/recordings
+    networks:
+      - callcenter-net
+    environment:
+      <<: *common-env
+      FREESWITCH_ESL_PASSWORD: ${FREESWITCH_ESL_PASSWORD:-ClueCon}
+    healthcheck:
+      test: ["CMD-SHELL", "fs_cli -p ClueCon -x 'status' || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+
+  # ==================================================
+  # BACKEND SERVICES
+  # ==================================================
+
+  api-gateway:
+    build:
+      context: .
+      dockerfile: services/api-gateway/Dockerfile
+    container_name: callcenter-api-gateway
+    environment:
+      <<: [*common-env, *db-env, *redis-env, *nats-env, *jwt-env]
+      SERVICE_PORT: ${API_GATEWAY_PORT:-8080}
+      AUTH_SERVICE_URL: http://auth-service:8081
+      CALL_SERVICE_URL: http://call-service:8082
+      ANALYTICS_SERVICE_URL: http://analytics-service:8084
+      AI_SERVICE_URL: http://ai-service:8085
+      RECORDING_SERVICE_URL: http://recording-service:8086
+      NOTIFICATION_SERVICE_URL: http://notification-service:8087
+      TENANT_SERVICE_URL: http://tenant-service:8088
+    networks:
+      - callcenter-net
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.api.rule=Host(`${API_DOMAIN:-api.localhost}`)"
+      - "traefik.http.routers.api.entrypoints=web"
+      - "traefik.http.services.api.loadbalancer.server.port=8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      nats:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:8080/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+
+  auth-service:
+    build:
+      context: .
+      dockerfile: services/auth-service/Dockerfile
+    container_name: callcenter-auth-service
+    environment:
+      <<: [*common-env, *db-env, *redis-env, *nats-env, *jwt-env]
+      SERVICE_PORT: ${AUTH_SERVICE_PORT:-8081}
+    networks:
+      - callcenter-net
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:8081/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+
+  call-service:
+    build:
+      context: .
+      dockerfile: services/call-service/Dockerfile
+    container_name: callcenter-call-service
+    environment:
+      <<: [*common-env, *db-env, *redis-env, *nats-env, *jwt-env]
+      SERVICE_PORT: ${CALL_SERVICE_PORT:-8082}
+      FREESWITCH_HOST: ${FREESWITCH_HOST:-freeswitch}
+      FREESWITCH_ESL_PORT: ${FREESWITCH_ESL_PORT:-8021}
+      FREESWITCH_ESL_PASSWORD: ${FREESWITCH_ESL_PASSWORD:-ClueCon}
+    networks:
+      - callcenter-net
+    depends_on:
+      postgres:
+        condition: service_healthy
+      nats:
+        condition: service_healthy
+      freeswitch:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:8082/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+
+  websocket-service:
+    build:
+      context: .
+      dockerfile: services/websocket-service/Dockerfile
+    container_name: callcenter-websocket-service
+    environment:
+      <<: [*common-env, *redis-env, *nats-env, *jwt-env]
+      SERVICE_PORT: ${WEBSOCKET_SERVICE_PORT:-8083}
+    networks:
+      - callcenter-net
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.ws.rule=Host(`${API_DOMAIN:-api.localhost}`) && PathPrefix(`/ws`)"
+      - "traefik.http.routers.ws.entrypoints=web"
+      - "traefik.http.services.ws.loadbalancer.server.port=8083"
+    depends_on:
+      redis:
+        condition: service_healthy
+      nats:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:8083/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+
+  analytics-service:
+    build:
+      context: .
+      dockerfile: services/analytics-service/Dockerfile
+    container_name: callcenter-analytics-service
+    environment:
+      <<: [*common-env, *db-env, *redis-env, *nats-env, *jwt-env]
+      SERVICE_PORT: ${ANALYTICS_SERVICE_PORT:-8084}
+    networks:
+      - callcenter-net
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      nats:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:8084/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+
+  ai-service:
+    build:
+      context: .
+      dockerfile: services/ai-service/Dockerfile
+    container_name: callcenter-ai-service
+    environment:
+      <<: [*common-env, *db-env, *redis-env, *nats-env, *jwt-env]
+      SERVICE_PORT: ${AI_SERVICE_PORT:-8085}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4}
+      OPENAI_WHISPER_MODEL: ${OPENAI_WHISPER_MODEL:-whisper-1}
+    networks:
+      - callcenter-net
+    depends_on:
+      postgres:
+        condition: service_healthy
+      nats:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:8085/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+
+  recording-service:
+    build:
+      context: .
+      dockerfile: services/recording-service/Dockerfile
+    container_name: callcenter-recording-service
+    environment:
+      <<: [*common-env, *db-env, *redis-env, *nats-env, *jwt-env]
+      SERVICE_PORT: ${RECORDING_SERVICE_PORT:-8086}
+      RECORDINGS_PATH: /data/recordings
+    volumes:
+      - recordings-data:/data/recordings
+    networks:
+      - callcenter-net
+    depends_on:
+      postgres:
+        condition: service_healthy
+      nats:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:8086/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+
+  notification-service:
+    build:
+      context: .
+      dockerfile: services/notification-service/Dockerfile
+    container_name: callcenter-notification-service
+    environment:
+      <<: [*common-env, *db-env, *redis-env, *nats-env, *jwt-env]
+      SERVICE_PORT: ${NOTIFICATION_SERVICE_PORT:-8087}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-noreply@callcenter-ai.local}
+    networks:
+      - callcenter-net
+    depends_on:
+      postgres:
+        condition: service_healthy
+      nats:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:8087/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+
+  tenant-service:
+    build:
+      context: .
+      dockerfile: services/tenant-service/Dockerfile
+    container_name: callcenter-tenant-service
+    environment:
+      <<: [*common-env, *db-env, *redis-env, *nats-env, *jwt-env]
+      SERVICE_PORT: ${TENANT_SERVICE_PORT:-8088}
+    networks:
+      - callcenter-net
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:8088/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+
+  # ==================================================
+  # FRONTEND APPLICATIONS
+  # ==================================================
+
+  dashboard-web:
+    build:
+      context: .
+      dockerfile: apps/dashboard-web/Dockerfile
+    container_name: callcenter-dashboard-web
+    environment:
+      <<: [*common-env, *jwt-env, *nats-env]
+      SERVICE_PORT: ${DASHBOARD_WEB_PORT:-3000}
+      API_GATEWAY_URL: http://api-gateway:8080
+    networks:
+      - callcenter-net
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.dashboard.rule=Host(`${APP_DOMAIN:-app.localhost}`)"
+      - "traefik.http.routers.dashboard.entrypoints=web"
+      - "traefik.http.services.dashboard.loadbalancer.server.port=3000"
+    depends_on:
+      api-gateway:
+        condition: service_healthy
+      websocket-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:3000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+
+  admin-web:
+    build:
+      context: .
+      dockerfile: apps/admin-web/Dockerfile
+    container_name: callcenter-admin-web
+    environment:
+      <<: [*common-env, *jwt-env, *nats-env]
+      SERVICE_PORT: ${ADMIN_WEB_PORT:-3001}
+      API_GATEWAY_URL: http://api-gateway:8080
+    networks:
+      - callcenter-net
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.admin.rule=Host(`${ADMIN_DOMAIN:-admin.localhost}`)"
+      - "traefik.http.routers.admin.entrypoints=web"
+      - "traefik.http.services.admin.loadbalancer.server.port=3001"
+    depends_on:
+      api-gateway:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:3001/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+
+  softphone-web:
+    build:
+      context: .
+      dockerfile: apps/softphone-web/Dockerfile
+    container_name: callcenter-softphone-web
+    environment:
+      <<: [*common-env, *jwt-env]
+      SERVICE_PORT: ${SOFTPHONE_WEB_PORT:-3002}
+      FREESWITCH_WS_URL: ws://localhost:5066
+    networks:
+      - callcenter-net
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.softphone.rule=Host(`softphone.${APP_DOMAIN:-app.localhost}`)"
+      - "traefik.http.routers.softphone.entrypoints=web"
+      - "traefik.http.services.softphone.loadbalancer.server.port=3002"
+    depends_on:
+      api-gateway:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:3002/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+
+  # ==================================================
+  # OBSERVABILITY
+  # ==================================================
+
+  prometheus:
+    image: prom/prometheus:v2.54.1
+    container_name: callcenter-prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - prometheus-data:/prometheus
+      - ./infrastructure/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    networks:
+      - callcenter-net
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:9090/-/healthy"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:11.3.0
+    container_name: callcenter-grafana
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/callcenter-operations.json
+    ports:
+      - "3003:3000"
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./infrastructure/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infrastructure/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    networks:
+      - callcenter-net
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.grafana.rule=Host(`${GRAFANA_DOMAIN:-grafana.localhost}`)"
+      - "traefik.http.routers.grafana.entrypoints=web"
+      - "traefik.http.services.grafana.loadbalancer.server.port=3000"
+    depends_on:
+      prometheus:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:3000/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped

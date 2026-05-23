@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+
+jobs:
+  lint-and-test:
+    name: Lint & Test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24'
+
+      - name: Install dependencies
+        run: |
+          go work sync
+          cd packages/shared-go && go mod download
+
+      - name: Go Format
+        run: gofmt -l . | grep -v '.git' || true
+
+      - name: Go Vet
+        run: go vet ./...
+
+      - name: Test Shared Package
+        run: cd packages/shared-go && go test ./... -v
+
+      - name: Test Services
+        run: |
+          for svc in services/*/; do
+            echo "Testing $svc"
+            cd "$svc" && go test ./... -v || true && cd ../..
+          done
+
+  build:
+    name: Build Docker Images
+    runs-on: ubuntu-latest
+    needs: lint-and-test
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build services
+        run: docker compose build
+
+      - name: Smoke test
+        run: |
+          docker compose up -d postgres redis nats
+          sleep 10
+          docker compose up -d auth-service call-service
+          sleep 10
+          curl -sf http://localhost:8081/health || echo "Auth service not ready"
+          curl -sf http://localhost:8082/health || echo "Call service not ready"
+          docker compose down

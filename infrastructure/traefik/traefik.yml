@@ -1,0 +1,25 @@
+# Traefik static configuration
+api:
+  insecure: true
+  dashboard: true
+
+providers:
+  docker:
+    exposedByDefault: false
+    network: callcenter-ai
+
+entryPoints:
+  web:
+    address: ":80"
+  websecure:
+    address: ":443"
+  ws:
+    address: ":8083"
+
+metrics:
+  prometheus:
+    addEntryPointsLabels: true
+    addServicesLabels: true
+
+accessLog:
+  format: json
